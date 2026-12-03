@@ -28,6 +28,8 @@ export interface Product {
   sku?: string | null;
   box?: string | null;
   condition?: string | null;
+  /** DECLASSIFIED drop: classified on the site until this time (ISO). */
+  drop_at?: string | null;
 }
 
 export interface OrderItem {

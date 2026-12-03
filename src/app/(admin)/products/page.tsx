@@ -87,7 +87,39 @@ function rowToProduct(row: Record<string, unknown>): Product {
     sku: row.sku == null ? null : String(row.sku),
     box: row.box == null ? null : String(row.box),
     condition: row.condition == null ? null : String(row.condition),
+    drop_at: row.drop_at == null ? null : String(row.drop_at),
   };
+}
+
+/** ISO → value for <input type="datetime-local"> in the browser's time zone. */
+function isoToLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** "2026-12-05T20:00" (browser time) → ISO in UTC, or null when empty. */
+function localInputToIso(value: string): string | null {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function isClassified(iso: string | null | undefined): boolean {
+  return !!iso && new Date(iso).getTime() > Date.now();
+}
+
+function kyivStamp(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Kyiv",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso));
 }
 
 const STOCK_OPTIONS: StockStatus[] = ["in_stock", "out_of_stock", "pre_order"];
@@ -123,6 +155,7 @@ export default function ProductsPage() {
   const [formSku, setFormSku] = useState("");
   const [formBox, setFormBox] = useState("");
   const [formCondition, setFormCondition] = useState("");
+  const [formDropAt, setFormDropAt] = useState("");
   // Set when the create panel was opened via DUPLICATE (shows a hint).
   const [duplicatedFrom, setDuplicatedFrom] = useState<string | null>(null);
 
@@ -195,6 +228,7 @@ export default function ProductsPage() {
     setFormSku("");
     setFormBox("");
     setFormCondition("");
+    setFormDropAt("");
     setPanelOpen(true);
   }
 
@@ -211,6 +245,7 @@ export default function ProductsPage() {
     setSlugManuallyEdited(false);
     setFormImages("");
     setFormSku(generateSku(p.name ?? "", products.map((x) => x.sku)));
+    setFormDropAt("");
   }
 
   function openEdit(p: Product) {
@@ -234,6 +269,7 @@ export default function ProductsPage() {
     setFormSku(p.sku ?? "");
     setFormBox(p.box ?? "");
     setFormCondition(p.condition ?? "");
+    setFormDropAt(isoToLocalInput(p.drop_at));
     setPanelOpen(true);
   }
 
@@ -329,6 +365,7 @@ export default function ProductsPage() {
       sku: finalSku || null,
       box: formBox || null,
       condition: formCondition || null,
+      drop_at: localInputToIso(formDropAt),
     };
 
     let error = null;
@@ -506,6 +543,11 @@ export default function ProductsPage() {
                       NEW
                     </span>
                   ) : null}
+                  {isClassified(p.drop_at) ? (
+                    <span className="ml-1 border border-red-600 px-1.5 py-0.5 text-[9px] text-red-600">
+                      DROP {kyivStamp(p.drop_at!)}
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-3 py-2 text-[11px] text-[#9ca3af]">
                   {p.slug ?? "—"}
@@ -552,6 +594,11 @@ export default function ProductsPage() {
                 </span>
                 {p.is_new ? (
                   <span className="shrink-0 bg-black px-1.5 py-0.5 text-[8px] text-white">NEW</span>
+                ) : null}
+                {isClassified(p.drop_at) ? (
+                  <span className="shrink-0 border border-red-600 px-1.5 py-0.5 text-[8px] text-red-600">
+                    DROP {kyivStamp(p.drop_at!)}
+                  </span>
                 ) : null}
               </div>
               <div className="mt-1 flex items-center gap-3 text-[12px]">
@@ -752,6 +799,39 @@ export default function ProductsPage() {
                   Mark as NEW arrival
                 </span>
               </label>
+
+              {/* DECLASSIFIED drop: hidden behind redaction bars on the site until this time */}
+              <div className="border border-[#e5e5e5] p-3">
+                <label className="block">
+                  <span className="mb-1 block text-[10px] uppercase text-[#6b7280]">
+                    drop_at (declassified drop, your local time)
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="datetime-local"
+                      value={formDropAt}
+                      onChange={(e) => setFormDropAt(e.target.value)}
+                      className="w-full border border-[#e5e5e5] px-3 py-2 text-[13px] focus:border-black focus:outline-none focus:ring-0"
+                    />
+                    {formDropAt ? (
+                      <button
+                        type="button"
+                        onClick={() => setFormDropAt("")}
+                        className="border border-[#e5e5e5] px-3 text-[11px] uppercase text-[#6b7280] hover:border-black hover:text-black"
+                      >
+                        clear
+                      </button>
+                    ) : null}
+                  </div>
+                </label>
+                <p className="mt-2 text-[11px] leading-relaxed text-[#6b7280]">
+                  {formDropAt && localInputToIso(formDropAt)
+                    ? isClassified(localInputToIso(formDropAt))
+                      ? `Classified on the site until ${kyivStamp(localInputToIso(formDropAt)!)} Kyiv: photo and name redacted, countdown, NOTIFY_ME in Telegram, not for sale.`
+                      : "This time has passed: the product is a normal product."
+                    : "Empty = normal product. Set a future time to run it as a DECLASSIFIED drop."}
+                </p>
+              </div>
 
               {/* size_stock editor — derives sizes[] and quantity automatically */}
               <div>
