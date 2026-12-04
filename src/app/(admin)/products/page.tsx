@@ -87,6 +87,7 @@ function rowToProduct(row: Record<string, unknown>): Product {
     sku: row.sku == null ? null : String(row.sku),
     box: row.box == null ? null : String(row.box),
     condition: row.condition == null ? null : String(row.condition),
+    condition_grade: row.condition_grade == null ? null : Number(row.condition_grade),
     drop_at: row.drop_at == null ? null : String(row.drop_at),
   };
 }
@@ -122,6 +123,13 @@ function kyivStamp(iso: string): string {
   }).format(new Date(iso));
 }
 
+// Fixed scale (DB check): DS = deadstock, VNDS = worn once or twice, USED.
+const CONDITION_OPTIONS = [
+  { value: "DS", label: "DS — deadstock, new unworn" },
+  { value: "VNDS", label: "VNDS — worn once or twice" },
+  { value: "USED", label: "USED — worn" },
+] as const;
+
 const STOCK_OPTIONS: StockStatus[] = ["in_stock", "out_of_stock", "pre_order"];
 const CATEGORY_OPTIONS: ProductCategory[] = ["apparel", "footwear", "accessories"];
 
@@ -155,6 +163,7 @@ export default function ProductsPage() {
   const [formSku, setFormSku] = useState("");
   const [formBox, setFormBox] = useState("");
   const [formCondition, setFormCondition] = useState("");
+  const [formGrade, setFormGrade] = useState("");
   const [formDropAt, setFormDropAt] = useState("");
   // Set when the create panel was opened via DUPLICATE (shows a hint).
   const [duplicatedFrom, setDuplicatedFrom] = useState<string | null>(null);
@@ -228,6 +237,7 @@ export default function ProductsPage() {
     setFormSku("");
     setFormBox("");
     setFormCondition("");
+    setFormGrade("");
     setFormDropAt("");
     setPanelOpen(true);
   }
@@ -269,6 +279,7 @@ export default function ProductsPage() {
     setFormSku(p.sku ?? "");
     setFormBox(p.box ?? "");
     setFormCondition(p.condition ?? "");
+    setFormGrade(p.condition_grade == null ? "" : String(p.condition_grade));
     setFormDropAt(isoToLocalInput(p.drop_at));
     setPanelOpen(true);
   }
@@ -365,6 +376,9 @@ export default function ProductsPage() {
       sku: finalSku || null,
       box: formBox || null,
       condition: formCondition || null,
+      // Grade only for worn items (VNDS / USED); DS is always 10 by definition.
+      condition_grade:
+        formCondition && formCondition !== "DS" && formGrade ? Number(formGrade) : null,
       drop_at: localInputToIso(formDropAt),
     };
 
@@ -939,12 +953,34 @@ export default function ProductsPage() {
                 <span className="mb-1 block text-[10px] uppercase text-[#6b7280]">
                   condition
                 </span>
-                <input
-                  value={formCondition}
-                  onChange={(e) => setFormCondition(e.target.value)}
-                  placeholder="e.g. New with tags"
-                  className="w-full border border-[#e5e5e5] px-3 py-2 text-[13px] focus:border-black focus:outline-none focus:ring-0"
-                />
+                <div className="flex gap-2">
+                  <select
+                    value={formCondition}
+                    onChange={(e) => setFormCondition(e.target.value)}
+                    className="min-w-0 flex-1 border border-[#e5e5e5] bg-white px-3 py-2 text-[13px] focus:border-black focus:outline-none focus:ring-0"
+                  >
+                    <option value="">— not set —</option>
+                    {CONDITION_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="condition grade"
+                    value={formCondition && formCondition !== "DS" ? formGrade : ""}
+                    onChange={(e) => setFormGrade(e.target.value)}
+                    disabled={!formCondition || formCondition === "DS"}
+                    className="w-24 border border-[#e5e5e5] bg-white px-3 py-2 text-[13px] focus:border-black focus:outline-none focus:ring-0 disabled:opacity-40"
+                  >
+                    <option value="">grade</option>
+                    {Array.from({ length: 10 }, (_, i) => 10 - i).map((g) => (
+                      <option key={g} value={g}>
+                        {g}/10
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </label>
 
               <label className="block">

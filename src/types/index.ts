@@ -27,7 +27,10 @@ export interface Product {
   weight: string | null;
   sku?: string | null;
   box?: string | null;
+  /** DS | VNDS | USED (DB check). */
   condition?: string | null;
+  /** 1–10, for VNDS / USED. */
+  condition_grade?: number | null;
   /** DECLASSIFIED drop: classified on the site until this time (ISO). */
   drop_at?: string | null;
 }
@@ -67,4 +70,23 @@ export interface BotUser {
   tg_username: string;
   chat_id: number;
   created_at: string | null;
+}
+
+export type ObjectRequestStatus = "new" | "searching" | "found" | "closed";
+
+/** REQUEST_OBJECT from the site (request-object edge function). */
+export interface ObjectRequest {
+  id: string;
+  created_at: string;
+  model: string;
+  size: string | null;
+  budget: number | null;
+  contact: string;
+  notes: string | null;
+  source_product_id: string | null;
+  status: ObjectRequestStatus;
+  admin_note: string | null;
+  /** Paths in the private request-images bucket (up to 3). */
+  image_paths: string[];
+  updated_at: string;
 }
