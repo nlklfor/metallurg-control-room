@@ -60,6 +60,8 @@ function rowToOrder(row: Record<string, unknown>): Order {
     customer_email:
       row.customer_email == null ? null : String(row.customer_email),
     delivery_cost: Number(row.delivery_cost ?? 0),
+    promo_code: row.promo_code == null ? null : String(row.promo_code),
+    discount: Number(row.discount ?? 0),
     city_ref: row.city_ref == null ? null : String(row.city_ref),
     warehouse_ref: row.warehouse_ref == null ? null : String(row.warehouse_ref),
     recipient_phone:
@@ -485,11 +487,21 @@ export default function OrdersPage() {
                     <dt>Items</dt>
                     <dd className="tabular-nums">
                       {(
-                        selectedOrder.total_price - selectedOrder.delivery_cost
+                        selectedOrder.total_price -
+                        selectedOrder.delivery_cost +
+                        selectedOrder.discount
                       ).toLocaleString("uk-UA")}{" "}
                       UAH
                     </dd>
                   </div>
+                  {selectedOrder.discount > 0 ? (
+                    <div className="flex justify-between text-[#6b7280]">
+                      <dt>Promo {selectedOrder.promo_code}</dt>
+                      <dd className="tabular-nums">
+                        −{selectedOrder.discount.toLocaleString("uk-UA")} UAH
+                      </dd>
+                    </div>
+                  ) : null}
                   {selectedOrder.shipping_zone === "Ukraine" ? (
                     <div className="flex justify-between text-[#6b7280]">
                       <dt>Delivery (Nova Poshta)</dt>

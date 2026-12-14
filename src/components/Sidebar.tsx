@@ -6,6 +6,7 @@ import {
   ShoppingBag,
   Users,
   Search,
+  Percent,
   Upload,
   Image as ImageIcon,
   Menu,
@@ -24,6 +25,7 @@ const navItems = [
   { href: "/products", label: "PRODUCTS", icon: Package },
   { href: "/residents", label: "RESIDENTS", icon: Users },
   { href: "/requests", label: "REQUESTS", icon: Search },
+  { href: "/promos", label: "PROMOS", icon: Percent },
   { href: "/upload", label: "UPLOAD", icon: Upload },
   { href: "/stories", label: "STORIES", icon: ImageIcon },
 ] as const;
