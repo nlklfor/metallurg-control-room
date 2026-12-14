@@ -61,6 +61,9 @@ export interface Order {
   country: string | null;
   customer_email: string | null;
   delivery_cost: number;
+  /** Promo code used, and what it took off the items (UAH). total_price is net. */
+  promo_code: string | null;
+  discount: number;
   city_ref: string | null;
   warehouse_ref: string | null;
   recipient_phone: string | null;
@@ -89,4 +92,21 @@ export interface ObjectRequest {
   /** Paths in the private request-images bucket (up to 3). */
   image_paths: string[];
   updated_at: string;
+}
+
+export type PromoKind = "percent" | "fixed";
+
+/** promo_codes row. Codes are stored upper case. */
+export interface PromoCode {
+  code: string;
+  kind: PromoKind;
+  /** percent: 1–90; fixed: UAH */
+  value: number;
+  max_uses: number | null;
+  uses: number;
+  /** minimum items subtotal, UAH */
+  min_order: number | null;
+  active: boolean;
+  note: string | null;
+  created_at: string;
 }
