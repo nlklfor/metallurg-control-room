@@ -33,6 +33,10 @@ export interface Product {
   condition_grade?: number | null;
   /** DECLASSIFIED drop: classified on the site until this time (ISO). */
   drop_at?: string | null;
+  /** MAKE_OFFER button on the site. */
+  offers_open?: boolean | null;
+  /** MAKE_OFFER range: offers from price − this to price − 50 (step 50). */
+  offer_max_discount?: number | null;
 }
 
 export interface OrderItem {
@@ -109,4 +113,32 @@ export interface PromoCode {
   active: boolean;
   note: string | null;
   created_at: string;
+}
+
+export type OfferStatus =
+  | "pending"
+  | "accepted"
+  | "declined"
+  | "auto_declined"
+  | "expired"
+  | "ordered";
+
+/** MAKE_OFFER (offers table). Status changes only through respond-offer. */
+export interface Offer {
+  id: string;
+  created_at: string;
+  product_id: string;
+  size: string | null;
+  amount: number;
+  list_price: number;
+  customer_name: string;
+  email: string;
+  contact: string | null;
+  status: OfferStatus;
+  customer_chat_id: number | null;
+  expires_at: string | null;
+  responded_at: string | null;
+  order_id: string | null;
+  products: { name: string | null; slug: string | null; price: number | null; image_url: string[] | null } | null;
+  orders: { order_number: string } | null;
 }
