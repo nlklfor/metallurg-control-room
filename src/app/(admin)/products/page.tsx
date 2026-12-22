@@ -89,6 +89,8 @@ function rowToProduct(row: Record<string, unknown>): Product {
     condition: row.condition == null ? null : String(row.condition),
     condition_grade: row.condition_grade == null ? null : Number(row.condition_grade),
     drop_at: row.drop_at == null ? null : String(row.drop_at),
+    offers_open: Boolean(row.offers_open),
+    offer_max_discount: row.offer_max_discount == null ? 500 : Number(row.offer_max_discount),
   };
 }
 
@@ -165,6 +167,10 @@ export default function ProductsPage() {
   const [formCondition, setFormCondition] = useState("");
   const [formGrade, setFormGrade] = useState("");
   const [formDropAt, setFormDropAt] = useState("");
+  // MAKE_OFFER: switch + range. Customers pick an offer between
+  // price − max discount and price − 50, in 50 UAH steps (shown on the site).
+  const [formOffersOpen, setFormOffersOpen] = useState(false);
+  const [formOfferMax, setFormOfferMax] = useState("500");
   // Set when the create panel was opened via DUPLICATE (shows a hint).
   const [duplicatedFrom, setDuplicatedFrom] = useState<string | null>(null);
 
@@ -239,6 +245,8 @@ export default function ProductsPage() {
     setFormCondition("");
     setFormGrade("");
     setFormDropAt("");
+    setFormOffersOpen(false);
+    setFormOfferMax("500");
     setPanelOpen(true);
   }
 
@@ -281,6 +289,8 @@ export default function ProductsPage() {
     setFormCondition(p.condition ?? "");
     setFormGrade(p.condition_grade == null ? "" : String(p.condition_grade));
     setFormDropAt(isoToLocalInput(p.drop_at));
+    setFormOffersOpen(Boolean(p.offers_open));
+    setFormOfferMax(String(p.offer_max_discount ?? 500));
     setPanelOpen(true);
   }
 
@@ -357,6 +367,18 @@ export default function ProductsPage() {
       }
     }
 
+    const offerMax = Number(formOfferMax || 500);
+    if (offerMax < 50 || offerMax % 50 !== 0) {
+      setSaving(false);
+      setActionError("Offer range: max discount must be a multiple of 50 UAH (50 or more).");
+      return;
+    }
+    if (formOffersOpen && formPrice !== "" && offerMax >= Number(formPrice)) {
+      setSaving(false);
+      setActionError("Offer range: max discount must be below the price.");
+      return;
+    }
+
     const payload = {
       name: formName || null,
       slug: finalSlug || null,
@@ -380,6 +402,8 @@ export default function ProductsPage() {
       condition_grade:
         formCondition && formCondition !== "DS" && formGrade ? Number(formGrade) : null,
       drop_at: localInputToIso(formDropAt),
+      offers_open: formOffersOpen,
+      offer_max_discount: offerMax,
     };
 
     let error = null;
@@ -844,6 +868,45 @@ export default function ProductsPage() {
                       ? `Classified on the site until ${kyivStamp(localInputToIso(formDropAt)!)} Kyiv: photo and name redacted, countdown, NOTIFY_ME in Telegram, not for sale.`
                       : "This time has passed: the product is a normal product."
                     : "Empty = normal product. Set a future time to run it as a DECLASSIFIED drop."}
+                </p>
+              </div>
+
+              {/* MAKE_OFFER: customers offer a price; you answer in OFFERS */}
+              <div className="border border-[#e5e5e5] p-3">
+                <label className="flex items-center gap-2 text-[13px]">
+                  <input
+                    type="checkbox"
+                    checked={formOffersOpen}
+                    onChange={(e) => setFormOffersOpen(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  <span className="text-[10px] uppercase text-[#6b7280]">
+                    Offers open (MAKE_OFFER on the site)
+                  </span>
+                </label>
+                {formOffersOpen && (
+                  <label className="mt-3 block">
+                    <span className="mb-1 block text-[10px] uppercase text-[#6b7280]">
+                      max discount, UAH (step 50)
+                    </span>
+                    <input
+                      type="number"
+                      min={50}
+                      step={50}
+                      value={formOfferMax}
+                      onChange={(e) => setFormOfferMax(e.target.value)}
+                      className="w-full border border-[#e5e5e5] px-3 py-2 text-[13px] focus:border-black focus:outline-none focus:ring-0"
+                    />
+                  </label>
+                )}
+                <p className="mt-2 text-[11px] leading-relaxed text-[#6b7280]">
+                  {formOffersOpen
+                    ? `Customers pick an offer from ${
+                        formPrice && Number(formOfferMax) > 0
+                          ? `${(Number(formPrice) - Number(formOfferMax)).toLocaleString("uk-UA")} to ${(Number(formPrice) - 50).toLocaleString("uk-UA")} UAH`
+                          : "price − max discount to price − 50"
+                      } in 50 UAH steps. In-stock items only.`
+                    : "Off: no MAKE_OFFER button on this product."}
                 </p>
               </div>
 
