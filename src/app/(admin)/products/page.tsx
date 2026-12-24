@@ -5,10 +5,11 @@ import { Copy, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
 import { StatusBadge } from "@/components/StatusBadge";
-import type { Product, ProductCategory } from "@/types";
+import type { Product, ProductCategory, WearNote } from "@/types";
 import { parseWeightKg } from "@/lib/utils/weight";
 import { generateSku } from "@/lib/utils/sku";
 import { ImageManager } from "@/components/ImageManager";
+import { WearNotesEditor } from "@/components/WearNotesEditor";
 
 type StockStatus = NonNullable<Product["stock_status"]>;
 type SizeEntry = { size: string; qty: number };
@@ -89,6 +90,14 @@ function rowToProduct(row: Record<string, unknown>): Product {
     box: row.box == null ? null : String(row.box),
     condition: row.condition == null ? null : String(row.condition),
     condition_grade: row.condition_grade == null ? null : Number(row.condition_grade),
+    real_images: Array.isArray(row.real_images) ? (row.real_images as string[]) : [],
+    wear_notes: Array.isArray(row.wear_notes)
+      ? (row.wear_notes as unknown[])
+          .filter((n): n is { text: string; photo?: string | null } =>
+            !!n && typeof n === "object" && typeof (n as { text?: unknown }).text === "string",
+          )
+          .map((n) => ({ text: n.text, photo: n.photo ?? null }))
+      : [],
     drop_at: row.drop_at == null ? null : String(row.drop_at),
     offers_open: Boolean(row.offers_open),
     offer_max_discount: row.offer_max_discount == null ? 500 : Number(row.offer_max_discount),
@@ -164,6 +173,9 @@ export default function ProductsPage() {
   const [formCategory, setFormCategory] = useState<ProductCategory | "">("");
   const [formImages, setFormImages] = useState<string[]>([]);
   const [imagesBusy, setImagesBusy] = useState(false);
+  const [formRealImages, setFormRealImages] = useState<string[]>([]);
+  const [realBusy, setRealBusy] = useState(false);
+  const [formWearNotes, setFormWearNotes] = useState<WearNote[]>([]);
   const [formSku, setFormSku] = useState("");
   const [formBox, setFormBox] = useState("");
   const [formCondition, setFormCondition] = useState("");
@@ -242,6 +254,8 @@ export default function ProductsPage() {
     setFormQuantity("0");
     setFormCategory("");
     setFormImages([]);
+    setFormRealImages([]);
+    setFormWearNotes([]);
     setFormSku("");
     setFormBox("");
     setFormCondition("");
@@ -264,6 +278,8 @@ export default function ProductsPage() {
     setFormSlug(toSlug(p.name ?? ""));
     setSlugManuallyEdited(false);
     setFormImages([]);
+    setFormRealImages([]);
+    setFormWearNotes([]);
     setFormSku(generateSku(p.name ?? "", products.map((x) => x.sku)));
     setFormDropAt("");
   }
@@ -286,6 +302,8 @@ export default function ProductsPage() {
     setFormQuantity(String(p.quantity ?? 0));
     setFormCategory(p.category ?? "");
     setFormImages(p.image_url ?? []);
+    setFormRealImages(p.real_images ?? []);
+    setFormWearNotes(p.wear_notes ?? []);
     setFormSku(p.sku ?? "");
     setFormBox(p.box ?? "");
     setFormCondition(p.condition ?? "");
@@ -390,6 +408,12 @@ export default function ProductsPage() {
         ? deriveQuantity(formSizeStock)
         : Math.max(0, Math.floor(Number(formQuantity) || 0)),
       image_url: formImages,
+      real_images: formRealImages,
+      // Empty lines are dropped; a photo that was removed from REAL_PHOTOS unlinks.
+      wear_notes: formWearNotes
+        .map((n) => ({ text: n.text.trim(), photo: n.photo && formRealImages.includes(n.photo) ? n.photo : null }))
+        .filter((n) => n.text)
+        .map((n) => (n.photo ? n : { text: n.text })),
       sku: finalSku || null,
       box: formBox || null,
       condition: formCondition || null,
@@ -1061,13 +1085,39 @@ export default function ProductsPage() {
                 onBusy={setImagesBusy}
               />
 
+              <div className="border-t border-[#e5e5e5] pt-4">
+                <p className="mb-3 text-[10px] uppercase text-[#6b7280]">
+                  // pre_owned
+                  <span className="ml-2 normal-case text-[#9ca3af]">
+                    the seller&apos;s as-is photos + honest wear notes
+                  </span>
+                </p>
+                <div className="space-y-4">
+                  <ImageManager
+                    label="real_photos"
+                    hint="As-is photos from the seller (no background removal). Shown behind REAL_PHOTOS on the site."
+                    value={formRealImages}
+                    onChange={setFormRealImages}
+                    folder={`${formSlug.trim() || toSlug(formName) || "draft"}/real`}
+                    active={panelOpen}
+                    onBusy={setRealBusy}
+                    primary={false}
+                  />
+                  <WearNotesEditor
+                    value={formWearNotes}
+                    onChange={setFormWearNotes}
+                    photos={formRealImages}
+                  />
+                </div>
+              </div>
+
               <button
                 type="button"
-                disabled={saving || imagesBusy}
+                disabled={saving || imagesBusy || realBusy}
                 onClick={() => void saveProduct()}
                 className="mt-6 w-full bg-black py-3 text-[11px] uppercase tracking-[0.3em] text-white hover:bg-[#222] disabled:opacity-50"
               >
-                {saving ? "SAVING..." : imagesBusy ? "UPLOADING PHOTOS..." : "SAVE PRODUCT"}
+                {saving ? "SAVING..." : imagesBusy || realBusy ? "UPLOADING PHOTOS..." : "SAVE PRODUCT"}
               </button>
               {actionError ? (
                 <p className="text-xs text-red-500">{actionError}</p>

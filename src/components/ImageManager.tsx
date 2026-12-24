@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
@@ -102,12 +110,19 @@ async function expand(files: File[]): Promise<File[]> {
 
 const looksLikeUrl = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 
+// With two fields in one panel (IMAGES + REAL_PHOTOS), Ctrl+V goes to the one
+// the pointer or focus was in last; before that, to the primary one.
+let pasteOwner: string | null = null;
+
 export function ImageManager({
   value,
   onChange,
   folder,
   active = true,
   onBusy,
+  label = "images",
+  hint = "Sorted by file name. Drag to reorder. First = cover. Saved as WebP.",
+  primary = true,
 }: {
   value: string[];
   onChange: Dispatch<SetStateAction<string[]>>;
@@ -117,7 +132,18 @@ export function ImageManager({
   active?: boolean;
   /** True while photos are still uploading: keep SAVE off until it's false. */
   onBusy?: (busy: boolean) => void;
+  label?: string;
+  hint?: string;
+  /** Gets Ctrl+V before any field was pointed at. One per panel. */
+  primary?: boolean;
 }) {
+  const ownerId = useId();
+  useEffect(
+    () => () => {
+      if (pasteOwner === ownerId) pasteOwner = null;
+    },
+    [ownerId],
+  );
   const [pending, setPending] = useState<Pending[]>([]);
   const [linkText, setLinkText] = useState("");
   const [textMode, setTextMode] = useState(false);
@@ -201,6 +227,7 @@ export function ImageManager({
   useEffect(() => {
     if (!active) return;
     function onPaste(e: ClipboardEvent) {
+      if (pasteOwner ? pasteOwner !== ownerId : !primary) return;
       const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
       if (files.length) {
         e.preventDefault();
@@ -217,7 +244,7 @@ export function ImageManager({
     }
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
-  }, [active, addFiles, addLinks]);
+  }, [active, addFiles, addLinks, ownerId, primary]);
 
   const busy = pending.some((p) => p.status !== "error");
   useEffect(() => onBusy?.(busy), [busy, onBusy]);
@@ -235,10 +262,17 @@ export function ImageManager({
   const isFileDrag = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
 
   return (
-    <div>
+    <div
+      onPointerEnter={() => {
+        pasteOwner = ownerId;
+      }}
+      onFocusCapture={() => {
+        pasteOwner = ownerId;
+      }}
+    >
       <div className="mb-1 flex items-center justify-between">
         <span className="text-[10px] uppercase text-[#6b7280]">
-          images {value.length > 0 && `// ${value.length}`}
+          {label} {value.length > 0 && `// ${value.length}`}
           {busy && <span className="ml-2 text-[#b45309]">// uploading…</span>}
         </span>
         <button
@@ -419,9 +453,7 @@ export function ImageManager({
           </div>
         </div>
       )}
-      <span className="mt-1 block text-[11px] text-[#9ca3af]">
-        Sorted by file name. Drag to reorder. First = cover. Saved as WebP.
-      </span>
+      <span className="mt-1 block text-[11px] text-[#9ca3af]">{hint}</span>
     </div>
   );
 }
