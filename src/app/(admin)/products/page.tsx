@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import type { Product, ProductCategory } from "@/types";
 import { parseWeightKg } from "@/lib/utils/weight";
 import { generateSku } from "@/lib/utils/sku";
+import { ImageManager } from "@/components/ImageManager";
 
 type StockStatus = NonNullable<Product["stock_status"]>;
 type SizeEntry = { size: string; qty: number };
@@ -161,7 +162,8 @@ export default function ProductsPage() {
   // quantity is always the sum of size_stock (DB trigger enforces it too).
   const [formQuantity, setFormQuantity] = useState("0");
   const [formCategory, setFormCategory] = useState<ProductCategory | "">("");
-  const [formImages, setFormImages] = useState("");
+  const [formImages, setFormImages] = useState<string[]>([]);
+  const [imagesBusy, setImagesBusy] = useState(false);
   const [formSku, setFormSku] = useState("");
   const [formBox, setFormBox] = useState("");
   const [formCondition, setFormCondition] = useState("");
@@ -239,7 +241,7 @@ export default function ProductsPage() {
     setFormSizeStock([]);
     setFormQuantity("0");
     setFormCategory("");
-    setFormImages("");
+    setFormImages([]);
     setFormSku("");
     setFormBox("");
     setFormCondition("");
@@ -261,7 +263,7 @@ export default function ProductsPage() {
     setDuplicatedFrom(p.name ?? "product");
     setFormSlug(toSlug(p.name ?? ""));
     setSlugManuallyEdited(false);
-    setFormImages("");
+    setFormImages([]);
     setFormSku(generateSku(p.name ?? "", products.map((x) => x.sku)));
     setFormDropAt("");
   }
@@ -283,7 +285,7 @@ export default function ProductsPage() {
     setFormSizeStock(sizeStockToEntries(p.size_stock));
     setFormQuantity(String(p.quantity ?? 0));
     setFormCategory(p.category ?? "");
-    setFormImages((p.image_url ?? []).join("\n"));
+    setFormImages(p.image_url ?? []);
     setFormSku(p.sku ?? "");
     setFormBox(p.box ?? "");
     setFormCondition(p.condition ?? "");
@@ -292,13 +294,6 @@ export default function ProductsPage() {
     setFormOffersOpen(Boolean(p.offers_open));
     setFormOfferMax(String(p.offer_max_discount ?? 500));
     setPanelOpen(true);
-  }
-
-  function parseImages(): string[] {
-    return formImages
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
   }
 
   async function saveProduct() {
@@ -394,7 +389,7 @@ export default function ProductsPage() {
       quantity: hasSizes
         ? deriveQuantity(formSizeStock)
         : Math.max(0, Math.floor(Number(formQuantity) || 0)),
-      image_url: parseImages(),
+      image_url: formImages,
       sku: finalSku || null,
       box: formBox || null,
       condition: formCondition || null,
@@ -1058,29 +1053,21 @@ export default function ProductsPage() {
                 />
               </label>
 
-              <label className="block">
-                <span className="mb-1 block text-[10px] uppercase text-[#6b7280]">
-                  image_url
-                </span>
-                <textarea
-                  rows={3}
-                  value={formImages}
-                  onChange={(e) => setFormImages(e.target.value)}
-                  placeholder="One URL per line"
-                  className="w-full border border-[#e5e5e5] px-3 py-2 text-[13px] focus:border-black focus:outline-none focus:ring-0"
-                />
-                <span className="mt-1 block text-[11px] text-[#9ca3af]">
-                  Each line = one image URL
-                </span>
-              </label>
+              <ImageManager
+                value={formImages}
+                onChange={setFormImages}
+                folder={formSlug.trim() || toSlug(formName) || "draft"}
+                active={panelOpen}
+                onBusy={setImagesBusy}
+              />
 
               <button
                 type="button"
-                disabled={saving}
+                disabled={saving || imagesBusy}
                 onClick={() => void saveProduct()}
                 className="mt-6 w-full bg-black py-3 text-[11px] uppercase tracking-[0.3em] text-white hover:bg-[#222] disabled:opacity-50"
               >
-                {saving ? "SAVING..." : "SAVE PRODUCT"}
+                {saving ? "SAVING..." : imagesBusy ? "UPLOADING PHOTOS..." : "SAVE PRODUCT"}
               </button>
               {actionError ? (
                 <p className="text-xs text-red-500">{actionError}</p>

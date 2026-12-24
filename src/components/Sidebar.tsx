@@ -8,7 +8,6 @@ import {
   Search,
   Percent,
   HandCoins,
-  Upload,
   Image as ImageIcon,
   Menu,
   X,
@@ -28,7 +27,6 @@ const navItems = [
   { href: "/requests", label: "REQUESTS", icon: Search },
   { href: "/promos", label: "PROMOS", icon: Percent },
   { href: "/offers", label: "OFFERS", icon: HandCoins },
-  { href: "/upload", label: "UPLOAD", icon: Upload },
   { href: "/stories", label: "STORIES", icon: ImageIcon },
 ] as const;
 
