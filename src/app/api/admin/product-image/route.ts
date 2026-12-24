@@ -51,10 +51,20 @@ function clean(s: string, fallback: string): string {
   return out || fallback;
 }
 
+/** "kd-19/real" → each segment cleaned; at most 2 levels. */
+function cleanFolder(folder: string): string {
+  const parts = folder
+    .split("/")
+    .map((p) => clean(p, ""))
+    .filter(Boolean)
+    .slice(0, 2);
+  return parts.length ? parts.join("/") : "draft";
+}
+
 /** <folder>/<name>-<time><rand>.webp, unique so nothing is ever overwritten. */
 function makePath(folder: string, name: string): string {
   const stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  return `${clean(folder, "draft")}/${clean(name, "image")}-${stamp}.webp`;
+  return `${cleanFolder(folder)}/${clean(name, "image")}-${stamp}.webp`;
 }
 
 async function toWebp(input: Buffer): Promise<Buffer> {

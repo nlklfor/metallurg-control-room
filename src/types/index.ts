@@ -8,6 +8,11 @@ export type OrderStatus =
 
 export type ProductCategory = "apparel" | "footwear" | "accessories";
 
+export interface WearNote {
+  text: string;
+  photo?: string | null;
+}
+
 export interface Product {
   id: string;
   created_at: string;
@@ -31,6 +36,10 @@ export interface Product {
   condition?: string | null;
   /** 1–10, for VNDS / USED. */
   condition_grade?: number | null;
+  /** PRE_OWNED: the seller's as-is photos, behind REAL_PHOTOS on the site. */
+  real_images?: string[] | null;
+  /** PRE_OWNED: honest condition lines; photo is one of real_images. */
+  wear_notes?: WearNote[] | null;
   /** DECLASSIFIED drop: classified on the site until this time (ISO). */
   drop_at?: string | null;
   /** MAKE_OFFER button on the site. */
